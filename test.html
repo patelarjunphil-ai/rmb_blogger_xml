@@ -1,0 +1,210 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Page</title>
+    <style>
+      .custom-posts-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 30px;
+        margin: 30px 0;
+      }
+      .custom-post {
+        background: #fff;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        cursor: pointer;
+      }
+      .post-thumbnail img {
+        width: 100%;
+        height: 200px;
+        object-fit: cover;
+        display: block;
+      }
+      .post-header {
+        padding: 20px;
+      }
+      .post-title {
+        margin: 0;
+        font-size: 1.3em;
+        line-height: 1.4;
+        color: #333;
+      }
+      .post-meta {
+        color: #666;
+        font-size: 0.9em;
+        margin-top: 8px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .custom-pagination-container {
+        margin: 40px 0;
+        text-align: center;
+      }
+      .numeric-pagination {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: center;
+      }
+      .numeric-pagination a,
+      .numeric-pagination span {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 40px;
+        height: 40px;
+        padding: 0 10px;
+        border-radius: 8px;
+        text-decoration: none;
+        font-weight: 500;
+        transition: all 0.2s ease;
+      }
+      .numeric-pagination a {
+        border: 1px solid #e0e0e0;
+        color: #333;
+        background: #fff;
+      }
+      .numeric-pagination a:hover {
+        background: #f5f5f5;
+        border-color: #ddd;
+      }
+      .numeric-pagination .current-page {
+        background: #3a3a3a;
+        color: white;
+        border-color: #3a3a3a;
+      }
+    </style>
+</head>
+<body>
+    <div class='custom-posts-grid' id='custom-posts-container'></div>
+    <div class='custom-pagination-container' id='custom-pagination'></div>
+    <div class='custom-post-modal' id='postModal' style="display: none;">
+        <div class='modal-overlay'></div>
+        <div class='modal-dialog'>
+          <div class='modal-header'>
+            <button class='modal-back'>Back</button>
+            <button aria-label='Close' class='modal-close'>&#215;</button>
+          </div>
+          <div class='modal-content'>
+            <div class='modal-body'>
+              <h2 id='modalPostTitle'></h2>
+              <div class='modal-meta' id='modalPostMeta'></div>
+              <div class='post-content' id='modalPostContent'></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const config = {
+          postsPerPage: 6,
+          maxPagesDisplayed: 5,
+          fallbackImage: 'https://via.placeholder.com/600x400?text=No+Image'
+        };
+
+        const postsContainer = document.getElementById('custom-posts-container');
+        const paginationContainer = document.getElementById('custom-pagination');
+
+        const currentUrl = new URL(window.location.href);
+        let currentPage = parseInt(currentUrl.searchParams.get('page')) || 1;
+
+        function formatDate(dateString) {
+          const date = new Date(dateString);
+          return date.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
+          });
+        }
+
+        function renderPosts(posts, totalPosts) {
+          const totalPages = Math.ceil(totalPosts / config.postsPerPage);
+
+          postsContainer.innerHTML = posts.map(post => {
+            const postUrl = post.link.find(l => l.rel === 'alternate').href;
+            const image = post.image || config.fallbackImage;
+            const dateStr = formatDate(post.published.$t);
+
+            return `
+              <article class='custom-post' data-post-id='${post.id.$t}'>
+                <div class='post-inner'>
+                  <div class='post-thumbnail'>
+                    <img src='${image}' alt='${post.title.$t}' loading='lazy'/>
+                  </div>
+                  <div class='post-header'>
+                    <h2 class='post-title'>${post.title.$t}</h2>
+                    <div class='post-meta'>
+                      <time datetime='${post.published.$t}'>${dateStr}</time>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('');
+
+          renderPagination(totalPages);
+        }
+
+        function renderPagination(totalPages) {
+          if (totalPages <= 1) {
+            paginationContainer.innerHTML = '';
+            return;
+          }
+
+          let paginationHTML = '<div class="numeric-pagination">';
+
+          if (currentPage > 1) {
+            paginationHTML += `<a href="${updatePageParam(currentPage - 1)}" class="prev pager-link">Prev</a>`;
+          }
+
+          for (let i = 1; i <= totalPages; i++) {
+            if (i === currentPage) {
+              paginationHTML += `<span class="current-page">${i}</span>`;
+            } else {
+              paginationHTML += `<a href="${updatePageParam(i)}" class="pager-link">${i}</a>`;
+            }
+          }
+
+          if (currentPage < totalPages) {
+            paginationHTML += `<a href="${updatePageParam(currentPage + 1)}" class="next pager-link">Next</a>`;
+          }
+
+          paginationContainer.innerHTML = paginationHTML + '</div>';
+        }
+
+        function updatePageParam(page) {
+          const url = new URL(window.location.href);
+          if (page === 1) {
+            url.searchParams.delete('page');
+          } else {
+            url.searchParams.set('page', page);
+          }
+          return url.toString();
+        }
+
+        const dummyPosts = [];
+        for (let i = 1; i <= 10; i++) {
+            dummyPosts.push({
+                id: { $t: `post-id-${i}`},
+                title: { $t: `Post Title ${i}` },
+                published: { $t: new Date().toISOString() },
+                link: [{rel: 'alternate', href: `/#post${i}`}],
+                image: `https://via.placeholder.com/600x400?text=Post+Image+${i}`
+            });
+        }
+
+        const start = (currentPage - 1) * config.postsPerPage;
+        const end = start + config.postsPerPage;
+        const paginatedPosts = dummyPosts.slice(start, end);
+
+        renderPosts(paginatedPosts, dummyPosts.length);
+    });
+    </script>
+</body>
+</html>
